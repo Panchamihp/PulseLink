@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { LayoutDashboard, User, History, Droplets } from 'lucide-react';
 import DashboardLayout from '../../layouts/DashboardLayout';
 import { useAuth } from '../../context/AuthContext';
@@ -16,9 +17,13 @@ export default function DonorDashboard() {
   const { profile, fetchMe } = useAuth();
   const [donations, setDonations] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [requests, setRequests] = useState([]);
 
   useEffect(() => {
     fetchMe();
+    api.get('/donors/me/requests')
+      .then((res) => setRequests(res.data.data))
+      .catch(() => {});
     api.get('/donors/me/donations')
       .then((res) => setDonations(res.data.data))
       .catch(() => {})
@@ -54,6 +59,32 @@ export default function DonorDashboard() {
           <p className="text-xs text-green-600 mb-1">Verified</p>
           <p className="text-2xl font-bold text-green-800">{profile?.is_verified ? 'Yes' : 'Pending'}</p>
         </div>
+      </div>
+
+      <div className="card mb-8">
+        <div className="flex justify-between items-center mb-4">
+          <h3 className="font-heading font-semibold">
+            Blood Requests for {profile?.blood_group || 'your group'} ({requests.filter((r) => r.matches_my_group).length})
+          </h3>
+          <Link to="/donor/requests" className="text-sm text-teal-700 hover:underline">View all →</Link>
+        </div>
+        {requests.filter((r) => r.matches_my_group).length === 0 ? (
+          <p className="text-gray-500 text-sm">No open requests for your blood group right now.</p>
+        ) : (
+          <div className="space-y-3">
+            {requests.filter((r) => r.matches_my_group).slice(0, 3).map((r) => (
+              <div key={r.id} className="flex justify-between items-center text-sm border-b border-gray-50 pb-2">
+                <div>
+                  <p className="font-medium">{r.hospital?.hospital_name || 'Hospital'}</p>
+                  <p className="text-gray-500">{r.blood_group} · {r.units_required} unit(s) · needed by {r.required_date}</p>
+                </div>
+                <span className={`text-xs font-medium rounded-full px-3 py-1 ${r.priority === 'critical' ? 'bg-red-100 text-red-800' : r.priority === 'high' ? 'bg-orange-100 text-orange-800' : 'bg-blue-100 text-blue-800'}`}>
+                  {r.priority}
+                </span>
+              </div>
+            ))}
+          </div>
+        )}
       </div>
 
       <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
