@@ -10,6 +10,7 @@ router.get('/me', authorize('donor'), donorController.getMyProfile);
 router.put('/me', authorize('donor'), donorController.updateMyProfile);
 router.patch('/me/availability', authorize('donor'), donorController.updateAvailability);
 router.get('/me/donations', authorize('donor'), donorController.getMyDonations);
+router.get('/me/requests', authorize('donor'), donorController.getMyRequests);
 
 // Admin routes
 router.get('/', authorize('admin'), donorController.getAllDonors);
