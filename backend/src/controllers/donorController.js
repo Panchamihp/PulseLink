@@ -1,3 +1,4 @@
+
 const { Donor, User, Donation, Hospital, BloodRequest } = require('../models');
 const { Op } = require('sequelize');
 const { validateName, validatePhone, onlyErrors } = require('../utils/validators');
@@ -10,6 +11,7 @@ exports.getAllDonors = async (req, res) => {
     if (blood_group) where.blood_group = blood_group;
     if (city) where.city = { [Op.like]: `%${city}%` };
     if (is_available !== undefined) where.is_available = is_available === 'true';
+
     if (search) {
       where[Op.or] = [
         { full_name: { [Op.like]: `%${search}%` } },
@@ -92,6 +94,7 @@ exports.getMyProfile = async (req, res) => {
 exports.updateMyProfile = async (req, res) => {
   try {
     const donor = await Donor.findOne({ where: { user_id: req.user.id } });
+
     if (!donor) {
       return res.status(404).json({ success: false, message: 'Donor profile not found.' });
     }
@@ -104,6 +107,7 @@ exports.updateMyProfile = async (req, res) => {
       city: city !== undefined ? validateName(city, 'City') : '',
       state: state !== undefined ? validateName(state, 'State') : ''
     });
+
     if (Object.keys(errors).length) {
       return res.status(400).json({ success: false, message: Object.values(errors)[0], errors });
     }
@@ -128,6 +132,7 @@ exports.updateMyProfile = async (req, res) => {
 exports.updateAvailability = async (req, res) => {
   try {
     const donor = await Donor.findOne({ where: { user_id: req.user.id } });
+
     if (!donor) {
       return res.status(404).json({ success: false, message: 'Donor profile not found.' });
     }
@@ -135,7 +140,11 @@ exports.updateAvailability = async (req, res) => {
     const { is_available } = req.body;
     await donor.update({ is_available: !!is_available });
 
-    res.json({ success: true, message: 'Availability updated.', data: { is_available: donor.is_available } });
+    res.json({
+      success: true,
+      message: 'Availability updated.',
+      data: { is_available: donor.is_available }
+    });
   } catch (error) {
     console.error('Update availability error:', error);
     res.status(500).json({ success: false, message: 'Failed to update availability.' });
@@ -145,13 +154,16 @@ exports.updateAvailability = async (req, res) => {
 exports.updateDonorStatus = async (req, res) => {
   try {
     const donor = await Donor.findByPk(req.params.id);
+
     if (!donor) {
       return res.status(404).json({ success: false, message: 'Donor not found.' });
     }
 
     const { is_verified, is_available } = req.body;
+
     if (is_verified !== undefined) donor.is_verified = is_verified;
     if (is_available !== undefined) donor.is_available = is_available;
+
     await donor.save();
 
     res.json({ success: true, message: 'Donor status updated.', data: donor });
@@ -164,6 +176,7 @@ exports.updateDonorStatus = async (req, res) => {
 exports.getMyDonations = async (req, res) => {
   try {
     const donor = await Donor.findOne({ where: { user_id: req.user.id } });
+
     if (!donor) {
       return res.status(404).json({ success: false, message: 'Donor profile not found.' });
     }
@@ -184,42 +197,51 @@ exports.getMyDonations = async (req, res) => {
   }
 };
 
-// Open blood requests that donors can see (pending / approved / in progress)
+// Get blood requests matching the logged-in donor's blood group
 exports.getMyRequests = async (req, res) => {
   try {
-    const donor = await Donor.findOne({ where: { user_id: req.user.id } });
+    const donor = await Donor.findOne({
+      where: { user_id: req.user.id }
+    });
+
     if (!donor) {
-      return res.status(404).json({ success: false, message: 'Donor profile not found.' });
+      return res.status(404).json({
+        success: false,
+        message: 'Donor profile not found.'
+      });
     }
 
     const requests = await BloodRequest.findAll({
-      where: { status: { [Op.in]: ['pending', 'approved', 'in_progress'] } },
+      where: {
+        blood_group: donor.blood_group,
+        status: {
+          [Op.in]: ['pending', 'approved', 'in_progress']
+        }
+      },
       include: [
         {
           model: Hospital,
           as: 'hospital',
-          attributes: ['id', 'hospital_name', 'city', 'state', 'contact_number']
+          attributes: ['id', 'hospital_name', 'city']
         }
       ],
       order: [['required_date', 'ASC']]
     });
 
-    const rank = { critical: 0, high: 1, medium: 2, low: 3 };
-    const data = requests
-      .map((r) => ({ ...r.toJSON(), matches_my_group: r.blood_group === donor.blood_group }))
-      .sort((a, b) => (rank[a.priority] ?? 9) - (rank[b.priority] ?? 9));
+    const formattedRequests = requests.map((request) => ({
+      ...request.toJSON(),
+      matches_my_group: true
+    }));
 
     res.json({
       success: true,
-      data,
-      meta: {
-        my_blood_group: donor.blood_group,
-        matching: data.filter((r) => r.matches_my_group).length,
-        total: data.length
-      }
+      data: formattedRequests
     });
   } catch (error) {
-    console.error('Get donor requests error:', error);
-    res.status(500).json({ success: false, message: 'Failed to fetch blood requests.' });
+    console.error('Get my requests error:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Failed to fetch matching blood requests.'
+    });
   }
 };
