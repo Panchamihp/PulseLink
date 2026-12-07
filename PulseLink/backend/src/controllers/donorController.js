@@ -183,3 +183,43 @@ exports.getMyDonations = async (req, res) => {
     res.status(500).json({ success: false, message: 'Failed to fetch donations.' });
   }
 };
+
+// Open blood requests that donors can see (pending / approved / in progress)
+exports.getMyRequests = async (req, res) => {
+  try {
+    const donor = await Donor.findOne({ where: { user_id: req.user.id } });
+    if (!donor) {
+      return res.status(404).json({ success: false, message: 'Donor profile not found.' });
+    }
+
+    const requests = await BloodRequest.findAll({
+      where: { status: { [Op.in]: ['pending', 'approved', 'in_progress'] } },
+      include: [
+        {
+          model: Hospital,
+          as: 'hospital',
+          attributes: ['id', 'hospital_name', 'city', 'state', 'contact_number']
+        }
+      ],
+      order: [['required_date', 'ASC']]
+    });
+
+    const rank = { critical: 0, high: 1, medium: 2, low: 3 };
+    const data = requests
+      .map((r) => ({ ...r.toJSON(), matches_my_group: r.blood_group === donor.blood_group }))
+      .sort((a, b) => (rank[a.priority] ?? 9) - (rank[b.priority] ?? 9));
+
+    res.json({
+      success: true,
+      data,
+      meta: {
+        my_blood_group: donor.blood_group,
+        matching: data.filter((r) => r.matches_my_group).length,
+        total: data.length
+      }
+    });
+  } catch (error) {
+    console.error('Get donor requests error:', error);
+    res.status(500).json({ success: false, message: 'Failed to fetch blood requests.' });
+  }
+};
