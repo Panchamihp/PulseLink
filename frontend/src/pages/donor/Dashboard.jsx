@@ -106,7 +106,8 @@ export default function DonorDashboard() {
                 >
                   <div>
                     <p className="font-medium">
-                      {r.hospital?.hospital_name || 'Hospital'}
+                       {r.hospital?.hospital_name || 'Hospital'}
+                       {r.hospital?.contact_number && ` [${r.hospital.contact_number}]`}
                     </p>
                     <p className="text-gray-500">
                       {r.blood_group} · {r.units_required} unit(s) · needed by {r.required_date}
