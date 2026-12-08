@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from 'react';
 import {
   LayoutDashboard, User, History, Droplets,
@@ -119,6 +118,7 @@ export default function DonorRequests() {
 
               <p className="font-medium">
                 {r.hospital?.hospital_name || 'Hospital'}
+                {r.hospital?.contact_number && ` [${r.hospital.contact_number}]`}
               </p>
 
               <div className="text-sm text-gray-600 mt-2 space-y-1">
